@@ -59,3 +59,37 @@ def test_events_latest_first_with_limit(client):
 
 def test_events_limit_validation(client):
     assert client.get("/events", params={"limit": 0}).status_code == 422
+
+
+def test_cameras_and_zones(client):
+    cams = client.get("/cameras").json()["cameras"]
+    assert [(c["camera_id"], c["lines"], c["zones"]) for c in cams] == [
+        ("cam-a", ["door"], ["machine"]),
+        ("cam-b", ["gate"], []),
+    ]
+    zones = client.get("/zones", params={"camera": "cam-a"}).json()["zones"]
+    assert zones == [
+        {
+            "camera_id": "cam-a",
+            "zone": "machine",
+            "enters": 1,
+            "exits": 0,
+            "alarms": 0,
+            "avg_dwell_s": None,
+            "max_dwell_s": None,
+        }
+    ]
+
+
+def test_counts_rejects_reversed_range(client):
+    r = client.get("/counts", params={"from": "2026-01-02T00:00:00", "to": "2026-01-01T00:00:00"})
+    assert r.status_code == 422
+
+
+def test_ask_without_llm_config_is_503(client, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LINEGUARD_LLM_PROVIDER", "groq")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("LINEGUARD_LLM_API_KEY", raising=False)
+    r = client.post("/ask", json={"question": "How many people came in today?"})
+    assert r.status_code == 503 and "GROQ_API_KEY" in r.json()["detail"]

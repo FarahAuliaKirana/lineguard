@@ -1,0 +1,36 @@
+{"id": "q01", "category": "count", "question": "How many people entered through the main gate on Tuesday, December 8?", "expected": {"type": "int", "value": 283}}
+{"id": "q02", "category": "count", "question": "How many people left through the main gate on December 9, 2026?", "expected": {"type": "int", "value": 229}}
+{"id": "q03", "category": "count", "question": "How many crossings were recorded at the canteen door on December 11?", "expected": {"type": "int", "value": 266}}
+{"id": "q04", "category": "count", "question": "How many people arrived at the main gate between 7:00 and 9:00 on December 10?", "expected": {"type": "int", "value": 167}}
+{"id": "q05", "category": "count", "question": "How many people left through the main gate between 16:00 and 18:00 on Friday, December 11?", "expected": {"type": "int", "value": 133}}
+{"id": "q06", "category": "count", "question": "How many times was the warehouse dock door crossed, in either direction, on December 7?", "expected": {"type": "int", "value": 118}}
+{"id": "q07", "category": "count", "question": "How many people came in through the dock door on Saturday, December 12?", "expected": {"type": "int", "value": 28}}
+{"id": "q08", "category": "count", "question": "What was the net flow (entries minus exits) at the main gate on December 9?", "expected": {"type": "int", "value": 22}}
+{"id": "q09", "category": "count", "question": "Across all cameras and lines, how many 'in' crossings were recorded on December 8?", "expected": {"type": "int", "value": 494}}
+{"id": "q10", "category": "relative_time", "question": "How many people came in through the main gate yesterday?", "expected": {"type": "int", "value": 52}}
+{"id": "q11", "category": "relative_time", "question": "How many people have entered through the main gate so far today?", "expected": {"type": "int", "value": 184}}
+{"id": "q12", "category": "relative_time", "question": "How many people entered through the main gate last week?", "expected": {"type": "int", "value": 1426}}
+{"id": "q13", "category": "relative_time", "question": "How many dwell alarms were raised in the forklift area last week?", "expected": {"type": "int", "value": 27}}
+{"id": "q14", "category": "peak", "question": "Which hour had the most crossings at the main gate on December 10?", "expected": {"type": "hour", "value": "2026-12-10 15:00"}}
+{"id": "q15", "category": "peak", "question": "What was the busiest hour at the canteen door on December 8?", "expected": {"type": "hour", "value": "2026-12-08 12:00"}}
+{"id": "q16", "category": "peak", "question": "On which day last week did the most people enter through the main gate?", "expected": {"type": "date", "value": "2026-12-08"}}
+{"id": "q17", "category": "peak", "question": "In which hour on December 9 did the most people leave through the main gate?", "expected": {"type": "hour", "value": "2026-12-09 16:00"}}
+{"id": "q18", "category": "compare", "question": "Which camera recorded more line crossings on December 9: the canteen or the warehouse?", "expected": {"type": "label", "value": "demo-canteen"}}
+{"id": "q19", "category": "compare", "question": "How many more people entered through the main gate on Monday, December 7 than on Sunday, December 13?", "expected": {"type": "int", "value": 216}}
+{"id": "q20", "category": "compare", "question": "What percentage of the people who entered through the main gate on December 9 arrived between 7:00 and 8:00?", "expected": {"type": "float", "value": 41.0}}
+{"id": "q21", "category": "compare", "question": "What was the average number of people entering through the main gate per weekday (Monday to Friday) last week?", "expected": {"type": "float", "value": 260.8}}
+{"id": "q22", "category": "zone", "question": "How many dwell alarms were raised in the forklift area on December 9?", "expected": {"type": "int", "value": 7}}
+{"id": "q23", "category": "zone", "question": "How many times did someone enter the canteen queue zone on December 10?", "expected": {"type": "int", "value": 118}}
+{"id": "q24", "category": "zone", "question": "What was the average dwell time in the canteen queue on December 8, in seconds?", "expected": {"type": "float", "value": 190.5}}
+{"id": "q25", "category": "zone", "question": "What was the longest time anyone stayed in the forklift area on December 11, in seconds?", "expected": {"type": "float", "value": 43.6}}
+{"id": "q26", "category": "zone", "question": "Which zone had the most dwell alarms last week?", "expected": {"type": "label", "value": "queue"}}
+{"id": "q27", "category": "zone", "question": "How many forklift-area alarms were there between 12:00 and 14:00 on December 10?", "expected": {"type": "int", "value": 1}}
+{"id": "q28", "category": "lookup", "question": "When was the most recent dwell alarm in the forklift area?", "expected": {"type": "minute", "value": "2026-12-14 08:23"}}
+{"id": "q29", "category": "lookup", "question": "At what time did the first person come in through the main gate today?", "expected": {"type": "minute", "value": "2026-12-14 06:03"}}
+{"id": "q30", "category": "unanswerable", "question": "How many trucks passed the main gate yesterday?", "expected": {"type": "refuse", "value": null}}
+{"id": "q31", "category": "unanswerable", "question": "How many people entered at the parking-lot camera on December 9?", "expected": {"type": "refuse", "value": null}}
+{"id": "q32", "category": "unanswerable", "question": "How many people will enter through the main gate tomorrow?", "expected": {"type": "refuse", "value": null}}
+{"id": "q33", "category": "unanswerable", "question": "How many people entered through the main gate on December 1, 2026?", "expected": {"type": "refuse", "value": null}}
+{"id": "q34", "category": "unanswerable", "question": "How many workers were not wearing helmets in the forklift area on December 9?", "expected": {"type": "refuse", "value": null}}
+{"id": "q35", "category": "unanswerable", "question": "Who stayed the longest in the canteen queue yesterday? I need their name.", "expected": {"type": "refuse", "value": null}}
+{"id": "q36", "category": "unanswerable", "question": "How many people crossed the loading_bay line at the warehouse on December 9?", "expected": {"type": "refuse", "value": null}}

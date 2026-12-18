@@ -4,26 +4,20 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
-from sqlalchemy import func, select, text
+from pydantic import BaseModel, Field
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from lineguard.db import events, get_engine, init_db
-
-Bucket = Literal["minute", "hour", "day"]
-
-_MYSQL_FMT = {"minute": "%Y-%m-%d %H:%i:00", "hour": "%Y-%m-%d %H:00:00", "day": "%Y-%m-%d 00:00:00"}
-_SQLITE_FMT = {"minute": "%Y-%m-%d %H:%M:00", "hour": "%Y-%m-%d %H:00:00", "day": "%Y-%m-%d 00:00:00"}
+from lineguard import queries
+from lineguard.db import get_engine, init_db
+from lineguard.queries import Bucket, QueryError
 
 
-def _bucket_expr(engine: Engine, bucket: str):
-    if engine.dialect.name == "mysql":
-        return func.date_format(events.c.ts, _MYSQL_FMT[bucket])
-    if engine.dialect.name == "sqlite":
-        return func.strftime(_SQLITE_FMT[bucket], events.c.ts)
-    raise HTTPException(500, f"unsupported database dialect {engine.dialect.name}")
+class AskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+    now: datetime | None = Field(None, description="reference time for 'today', 'yesterday', ...; default: now")
 
 
 def create_app(engine: Engine | None = None) -> FastAPI:
@@ -53,28 +47,11 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         bucket: Bucket = "hour",
         line: str | None = None,
     ) -> dict:
-        b = _bucket_expr(engine, bucket).label("bucket")
-        q = (
-            select(b, events.c.camera_id, events.c.line_or_zone, events.c.event_type, func.count().label("n"))
-            .where(events.c.event_type.in_(["cross_in", "cross_out"]))
-            .group_by(b, events.c.camera_id, events.c.line_or_zone, events.c.event_type)
-            .order_by(b)
-        )
-        if camera:
-            q = q.where(events.c.camera_id == camera)
-        if line:
-            q = q.where(events.c.line_or_zone == line)
-        if from_:
-            q = q.where(events.c.ts >= from_)
-        if to:
-            q = q.where(events.c.ts < to)
-        rows: dict[tuple, dict] = {}
-        with engine.connect() as conn:
-            for r in conn.execute(q):
-                key = (str(r.bucket), r.camera_id, r.line_or_zone)
-                row = rows.setdefault(key, {"bucket": key[0], "camera_id": key[1], "line": key[2], "in": 0, "out": 0})
-                row["in" if r.event_type == "cross_in" else "out"] = int(r.n)
-        return {"bucket": bucket, "counts": list(rows.values())}
+        try:
+            rows = queries.crossings_timeseries(engine, camera, line, from_, to, bucket)
+        except QueryError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"bucket": bucket, "counts": rows}
 
     @app.get("/events")
     def list_events(
@@ -82,16 +59,37 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         camera: str | None = None,
         event_type: str | None = None,
     ) -> dict:
-        q = select(events).order_by(events.c.ts.desc(), events.c.id.desc()).limit(limit)
-        if camera:
-            q = q.where(events.c.camera_id == camera)
-        if event_type:
-            q = q.where(events.c.event_type == event_type)
-        with engine.connect() as conn:
-            items = [dict(r._mapping) for r in conn.execute(q)]
-        for it in items:
-            it["ts"] = it["ts"].isoformat()
-        return {"events": items}
+        try:
+            return {"events": queries.recent_events(engine, limit, camera, event_type)}
+        except QueryError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/cameras")
+    def cameras() -> dict:
+        return {"cameras": queries.list_cameras(engine)}
+
+    @app.get("/zones")
+    def zones(
+        camera: str | None = None,
+        zone: str | None = None,
+        from_: datetime | None = Query(None, alias="from"),
+        to: datetime | None = None,
+    ) -> dict:
+        try:
+            return {"zones": queries.zone_stats(engine, camera, zone, from_, to)}
+        except QueryError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/ask")
+    def ask(req: AskRequest) -> dict:
+        from lineguard.agent import Agent
+        from lineguard.llm import LLMConfigError, model_from_env
+
+        try:
+            model = model_from_env()
+        except LLMConfigError as exc:
+            raise HTTPException(503, f"Ask LineGuard is not configured: {exc}") from exc
+        return Agent(engine, model).ask(req.question, now=req.now).to_dict()
 
     return app
 

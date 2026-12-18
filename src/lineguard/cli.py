@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import platform
+import sys
 from pathlib import Path
 
 from lineguard.config import Config, load_config
@@ -299,6 +300,89 @@ def cmd_api(args: argparse.Namespace) -> None:
     uvicorn.run("lineguard.api:app_factory", factory=True, host=args.host, port=args.port)
 
 
+DEMO_DB = "sqlite:///outputs/demo.db"
+
+
+def _demo_engine(url: str | None):
+    from lineguard.db import get_engine
+
+    if url is None:
+        OUT.mkdir(parents=True, exist_ok=True)
+        url = DEMO_DB
+    return get_engine(url)
+
+
+def cmd_demo_db(args: argparse.Namespace) -> None:
+    from lineguard.demo_data import seed
+
+    n = seed(_demo_engine(args.db_url))
+    print(f"wrote {n} synthetic events (cameras demo-gate, demo-canteen, demo-warehouse) to {args.db_url or DEMO_DB}")
+
+
+def cmd_ask(args: argparse.Namespace) -> None:
+    from datetime import datetime
+
+    from lineguard.agent import Agent
+    from lineguard.llm import model_from_env
+
+    engine = _demo_engine(args.db_url) if args.demo else _db_engine(args.db_url)
+    if args.demo:
+        from lineguard.demo_data import NOW, seed
+
+        seed(engine)
+        now = NOW
+    else:
+        now = datetime.fromisoformat(args.now) if args.now else None
+    res = Agent(engine, model_from_env(args.provider, args.model)).ask(args.question, now=now)
+    for c in res.tool_calls:
+        if c.name != "final_answer":
+            print(f"  -> {c.name}({json.dumps(c.arguments)})" + (f"  ERROR {c.error}" if c.error else ""))
+    print(res.answer or res.error or "(no answer)")
+    print(f"[{res.model} | {res.steps} steps | {res.latency_s} s]")
+
+
+def _db_engine(url: str | None):
+    from lineguard.db import get_engine
+
+    return get_engine(url)
+
+
+def cmd_ask_eval(args: argparse.Namespace) -> None:
+    from lineguard import ask_eval
+    from lineguard.agent import Agent
+    from lineguard.demo_data import generate, seed
+
+    evts = generate()
+    questions = ask_eval.build_questions(evts)
+    if args.export:
+        args.export.parent.mkdir(parents=True, exist_ok=True)
+        args.export.write_text("".join(json.dumps(q, default=str) + "\n" for q in questions), encoding="utf-8")
+        print(f"wrote {len(questions)} questions to {args.export}")
+        return
+    from lineguard.llm import model_from_env
+
+    if args.only:
+        questions = [q for q in questions if q["id"] in args.only or q["category"] in args.only]
+    engine = _demo_engine(args.db_url)
+    seed(engine, evts)
+    agent = Agent(engine, model_from_env(args.provider, args.model))
+
+    def progress(i, n, q, ok, why):
+        print(f"[{i:2d}/{n}] {'PASS' if ok else 'FAIL'} {q['id']} {q['category']:<14} {why}", flush=True)
+
+    if args.retry_errors:
+        previous = json.loads(args.retry_errors.read_text(encoding="utf-8"))["rows"]
+        failed = [r for r in previous if ask_eval.is_infra_error(r)]
+        print(f"re-running {len(failed)} questions lost to rate limits or network errors")
+        retried = ask_eval.run(agent, failed, progress=progress)
+        rows = ask_eval.merge_retry(previous, retried)
+    else:
+        rows = ask_eval.run(agent, questions, progress=progress)
+    path, s = ask_eval.write_report(rows, OUT)
+    print(json.dumps(s, indent=2))
+    print(f"report: {path}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="lineguard", description="People counting and zone alerts for CCTV.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -353,9 +437,41 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8000)
     s.set_defaults(func=cmd_api)
+
+    dd = sub.add_parser("demo-db", help="write a synthetic week of events for three demo cameras")
+    dd.add_argument("--db-url", help=f"default: {DEMO_DB}")
+    dd.set_defaults(func=cmd_demo_db)
+
+    def add_llm(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument(
+            "--provider", help="ollama, groq, gemini, deepseek, openrouter (default: $LINEGUARD_LLM_PROVIDER)"
+        )
+        sp.add_argument("--model", help="default: $LINEGUARD_LLM_MODEL or the provider default")
+        sp.add_argument("--db-url")
+
+    ak = sub.add_parser("ask", help="ask a question about the events in natural language")
+    ak.add_argument("question")
+    add_llm(ak)
+    ak.add_argument("--demo", action="store_true", help="use the synthetic demo database (time frozen at its 'now')")
+    ak.add_argument("--now", help="reference time, e.g. 2026-12-14T10:00 (default: current time)")
+    ak.set_defaults(func=cmd_ask)
+
+    ae = sub.add_parser("ask-eval", help="evaluate Ask LineGuard on questions with computed answers")
+    add_llm(ae)
+    ae.add_argument("--only", nargs="+", help="question ids or categories")
+    ae.add_argument("--export", type=Path, help="only write the question set (JSONL) and exit")
+    ae.add_argument(
+        "--retry-errors",
+        type=Path,
+        help="a previous ask_eval_*.json: re-run only its questions lost to rate limits or network errors",
+    )
+    ae.set_defaults(func=cmd_ask_eval)
     return p
 
 
 def main(argv: list[str] | None = None) -> None:
+    for stream in (sys.stdout, sys.stderr):  # LLM answers may contain characters a cp1252 console lacks
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     args = build_parser().parse_args(argv)
     args.func(args)
