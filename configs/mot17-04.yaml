@@ -1,0 +1,32 @@
+# MOT17-04: elevated static camera over a busy pedestrian street at night (1920x1080, 30 FPS).
+# Most people walk up/down the image, so the counting line runs across the street.
+camera_id: mot17-04
+source: ${LINEGUARD_DATA_DIR:-data}/MOT17/train/MOT17-04-FRCNN
+model: yolov8s.pt
+tracker: bytetrack.yaml
+classes: [person]
+conf: 0.25
+imgsz: 1280
+anchor: bottom_center
+debounce:
+  min_distance: 5    # px dead band around the line (chosen on MOT17-02)
+  min_frames: 2      # a side change must hold this many frames
+max_age: 30
+lines:
+  # Three lines at different depths. MOT17 clips are short (35 s here), so more lines
+  # give more crossing events to evaluate. a -> b runs left to right, so
+  # "in" = walking down the image (towards the camera).
+  - name: far
+    a: [150, 350]
+    b: [1700, 350]
+  - name: mid
+    a: [120, 600]
+    b: [1500, 600]
+  - name: near
+    a: [60, 850]
+    b: [1350, 850]
+zones:
+  # Shop-front area on the left where people stop and wait.
+  - name: storefront
+    polygon: [[0, 250], [400, 250], [330, 600], [0, 640]]
+    alarm_after_s: 10

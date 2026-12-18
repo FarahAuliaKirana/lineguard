@@ -1,0 +1,31 @@
+# MOT17-02: static camera at head height in a city square (1920x1080, 30 FPS).
+# TUNING sequence: thresholds are chosen here and then frozen for MOT17-04 / MOT17-09.
+# People walk mostly left/right, so the counting lines are vertical.
+camera_id: mot17-02
+source: ${LINEGUARD_DATA_DIR:-data}/MOT17/train/MOT17-02-FRCNN
+model: yolov8s.pt
+tracker: bytetrack.yaml
+classes: [person]
+conf: 0.25
+imgsz: 1280
+anchor: bottom_center
+debounce:
+  min_distance: 5    # chosen on MOT17-02
+  min_frames: 2
+max_age: 30
+lines:
+  # a -> b points down, so "in" = walking right to left.
+  - name: west
+    a: [700, 600]
+    b: [700, 1080]
+  - name: east
+    a: [1300, 600]
+    b: [1300, 1080]
+  - name: far
+    a: [1000, 470]
+    b: [1000, 600]
+zones:
+  # Benches in the middle of the square where people stop.
+  - name: benches
+    polygon: [[900, 500], [1160, 500], [1160, 610], [900, 610]]
+    alarm_after_s: 5

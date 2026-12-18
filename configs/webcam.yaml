@@ -1,0 +1,21 @@
+# Live demo on a webcam (index 0) or an RTSP camera: lineguard run --config configs/webcam.yaml [--source rtsp://...]
+# Coordinates are for a 1280x720 stream; adjust them to your scene.
+camera_id: webcam
+source: "0"
+model: yolov8n.pt
+tracker: bytetrack.yaml
+classes: [person]
+conf: 0.4
+imgsz: 640
+anchor: bottom_center
+debounce:
+  min_distance: 10
+  min_frames: 3
+lines:
+  - name: door
+    a: [640, 0]
+    b: [640, 720]
+zones:
+  - name: restricted
+    polygon: [[900, 300], [1280, 300], [1280, 720], [900, 720]]
+    alarm_after_s: 5

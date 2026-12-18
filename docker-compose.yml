@@ -1,0 +1,30 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: lineguard
+      MYSQL_USER: lineguard
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-lineguard}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-lineguard-root}
+    ports:
+      - "3306:3306"   # the pipeline runs on the host (GPU) and writes here
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      LINEGUARD_DB_URL: mysql+pymysql://lineguard:${MYSQL_PASSWORD:-lineguard}@mysql:3306/lineguard
+    ports:
+      - "${LINEGUARD_API_PORT:-8000}:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  mysql-data:

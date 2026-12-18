@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Secrets
+.env
+
+# Data, model weights, raw videos (never commit; see scripts/download_mot17.py)
+data/
+runs/
+outputs/
+*.pt
+*.onnx
+*.engine
+*.mp4
+*.avi
+*.mkv
+*.zip
+
+# Keep the README media
+!docs/*.gif
+!docs/*.png
+
+# Personal notes
+notes/
+
+# Private planning brief (not for the public repo)
+BRIEF.md
