@@ -46,19 +46,40 @@ All numbers come from `lineguard report` / `lineguard ablate` (output in `output
   inside the zone starts a "new" person. See the failure cases below.
 ## Speed
 
-Speed numbers are pending a clean benchmark run. A first attempt on the
-development laptop (RTX 3050 6 GB Laptop GPU, Ryzen 7 7735HS) was taken while
-other jobs kept the CPU at ~90 %, which made the results inconsistent
-(yolov8n no faster than yolov8s, 640 px slower than 1280 px), so they are not
-reported. Measure it yourself with:
+Measured with `scripts/bench.py` on MOT17-04 (1920×1080, 45 annotated and ~37 tracked people per frame),
+on a Lenovo LOQ laptop: RTX 3050 6 GB Laptop GPU (performance mode) and
+Ryzen 7 7735HS, torch 2.14.1 + CUDA 13.0. GPU runs: 300 frames after a 20-frame
+warm-up; the final configuration was measured twice (43.9 and 44.3 ms). CPU
+runs: 60 frames. Background load during the runs: OneDrive sync and one
+training job using about one core.
+
+| Device | Model | Input | Detect + track | Pipeline FPS (decode + detect + track + events) |
+|---|---|---:|---:|---:|
+| GPU | **yolov8s (final)** | **1280** | **44 ms** | **16.5–17.0** |
+| GPU | yolov8n | 1280 | 37 ms | 19.0 |
+| GPU | yolov8s | 640 | 29 ms | 22.1 |
+| GPU | yolov8n | 640 | 31 ms | 21.2 |
+| CPU | yolov8s | 1280 | 398 ms | 2.4 |
+| CPU | yolov8n | 1280 | 163 ms | 5.6 |
+| CPU | yolov8n | 640 | 58 ms | 13.9 |
+
+* JPEG decoding costs ~14 ms per 1080p frame and the event logic ~1 ms. Drawing
+  the annotated frame adds another 13–16 ms when a video is saved.
+* On the GPU, yolov8n and yolov8s run at the same speed at 640 px and GPU
+  utilisation peaks around 50 %: the pipeline is most likely bound by CPU-side
+  work (decode, pre/post-processing, tracking ~37 people), not by the model.
+  Decoding in a separate thread and batching several cameras per forward pass
+  would be the next steps.
+* The final configuration is **not real-time for a 30 FPS 1080p stream on this
+  laptop** (~17 FPS). For live use, process every second frame or use 640 px
+  input. The accuracy of the 640 px setting has **not** been evaluated here.
+
+To reproduce:
 
 ```bash
-uv run python scripts/bench.py --config configs/mot17-04.yaml --device 0     # GPU
-uv run python scripts/bench.py --config configs/mot17-04.yaml --device cpu --frames 60
+uv run python scripts/bench.py --config configs/mot17-04.yaml --device 0
+uv run python scripts/bench.py --config configs/mot17-04.yaml --device cpu --frames 60 --warmup 5
 ```
-
-The script times JPEG decoding, detection + tracking, event logic and
-annotation separately, after a warm-up.
 
 ## How it works
 
