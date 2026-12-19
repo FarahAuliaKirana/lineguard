@@ -32,7 +32,7 @@ has never seen, failure cases included.
 | **Honest by design** | tuned on one sequence, frozen, reported on two; strict *and* occlusion-aware metrics; failure cases rendered |
 | **Production pieces** | batched MySQL sink, REST API, Docker Compose, YAML config per camera, webcam / RTSP input |
 | **Ask LineGuard** | an LLM agent answers supervisors' questions through 5 read-only tools, no text-to-SQL: **35 of 36** questions right and **0 of 7** trick questions answered with an invented number (gpt-oss-20b) |
-| **Tested** | 91 unit and end-to-end tests run in CI without a GPU, a model, an LLM or the dataset |
+| **Tested** | 92 unit and end-to-end tests run in CI without a GPU, a model, an LLM or the dataset |
 
 ## What makes it different
 
@@ -341,8 +341,11 @@ percentages 4/4, zones 6/6, unanswerable 7/7, single-event look-ups 1/2. Full re
   were re-run this way, so all 36 are graded.
 * **The one wrong answer exposed a tool-design gap.** "At what time did the first person
   come in today?" needs the *oldest* event, but `recent_events` only returns the newest
-  50, so the model took the last of those (08:28 instead of 06:03). The fix is an
-  `order` parameter on the tool (see Roadmap); the table is from the code as evaluated.
+  50, so the model took the last of those (08:28 instead of 06:03). The tool now takes
+  `order="oldest"`; re-running the two look-up questions (q28, q29) with it, gpt-oss-20b
+  called `recent_events(order="oldest", limit=1)` and got both right
+  ([report](docs/ask_eval_gpt-oss-20b_order_q28_q29.md)). The table above
+  is the full run from before that change and is left as measured.
 * **What broke during development.** gpt-oss-120b on Groq called its final tool as
   `functions.final_answer` (a prompt-format prefix leaking into the tool name), and
   Qwen3.8-27B called `count Crossings` and `recent_event`, which Groq rejected. Both
@@ -445,7 +448,7 @@ zones:
 |---|---|
 | `GET /health` | service and database status |
 | `GET /counts?camera=&from=&to=&bucket=hour&line=` | `in` / `out` per time bucket (`minute`, `hour`, `day`) and line |
-| `GET /events?limit=&camera=&event_type=` | latest events, newest first |
+| `GET /events?limit=&camera=&event_type=&order=` | individual events, `newest` (default) or `oldest` first |
 | `GET /cameras` | cameras with their lines, zones and the time range of their data |
 | `GET /zones?camera=&zone=&from=&to=` | entries, exits, alarms and dwell time per zone |
 | `POST /ask` `{"question": "..."}` | Ask LineGuard (needs an LLM provider in `.env`) |
@@ -478,9 +481,9 @@ tests/           geometry, counters, matching, config, MOT I/O, API, agent (scri
 
 ## Roadmap
 
-* **Ask LineGuard**: an `order` parameter on `recent_events` (the gap the evaluation
-  found), and close the gap for local models:
-  Qwen2.5 3B scored 47.2 %, so evaluate 7B, and make the tools harder to misuse
+* **Ask LineGuard**: re-run the full 36 questions with the new `order` parameter, and
+  close the gap for local models: Qwen2.5 3B scored 47.2 %, so evaluate 7B, and make
+  the tools harder to misuse
   (a single `date` argument for whole days, a refusal check before answering).
 * **Fewer double counts in crowds**: ReID-based tracking (BoT-SORT with an
   appearance model) and merging of tracks that re-appear next to where another

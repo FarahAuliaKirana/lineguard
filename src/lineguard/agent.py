@@ -70,7 +70,8 @@ TOOLS: list[dict] = [
     ),
     _fn(
         "recent_events",
-        "Individual events, newest first (at most 50).",
+        "Individual events (at most 50), newest first by default. Use order='oldest' for the first "
+        "events in a time range, e.g. the first arrival of a day.",
         {
             "camera": _CAMERA,
             "event_type": {"type": "string", "enum": list(queries.EVENT_TYPES)},
@@ -78,6 +79,7 @@ TOOLS: list[dict] = [
             "start": _TIME,
             "end": _TIME,
             "limit": {"type": "integer", "description": "1-50, default 10"},
+            "order": {"type": "string", "enum": list(queries.ORDERS), "description": "default 'newest'"},
         },
     ),
     _fn(
@@ -197,7 +199,14 @@ def run_tool(engine: Engine, name: str, args: dict) -> Any:
         if not 1 <= limit <= 50:
             raise queries.QueryError("limit must be between 1 and 50")
         rows = queries.recent_events(
-            engine, limit, camera, _text(args.get("event_type")), _text(args.get("name")), start, end
+            engine,
+            limit,
+            camera,
+            _text(args.get("event_type")),
+            _text(args.get("name")),
+            start,
+            end,
+            (_text(args.get("order")) or "newest").lower(),
         )
         return {"events": rows}
     raise queries.QueryError(f"unknown tool {name!r}")

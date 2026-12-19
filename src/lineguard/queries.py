@@ -19,6 +19,7 @@ BUCKETS = ("minute", "hour", "day")
 CROSSINGS = ("cross_in", "cross_out")
 ZONE_EVENTS = ("zone_enter", "zone_exit", "zone_alarm")
 EVENT_TYPES = CROSSINGS + ZONE_EVENTS
+ORDERS = ("newest", "oldest")
 
 _MYSQL_FMT = {"minute": "%Y-%m-%d %H:%i:00", "hour": "%Y-%m-%d %H:00:00", "day": "%Y-%m-%d 00:00:00"}
 _SQLITE_FMT = {"minute": "%Y-%m-%d %H:%M:00", "hour": "%Y-%m-%d %H:00:00", "day": "%Y-%m-%d 00:00:00"}
@@ -192,16 +193,23 @@ def recent_events(
     name: str | None = None,
     start: datetime | None = None,
     end: datetime | None = None,
+    order: str = "newest",
 ) -> list[dict]:
-    """Latest events first."""
+    """Events newest first, or oldest first with ``order="oldest"`` (e.g. the first arrival of a day)."""
     if not 1 <= limit <= 1000:
         raise QueryError("limit must be between 1 and 1000")
     if event_type and event_type not in EVENT_TYPES:
         raise QueryError(f"event_type must be one of {EVENT_TYPES}, got {event_type!r}")
+    if order not in ORDERS:
+        raise QueryError(f"order must be one of {ORDERS}, got {order!r}")
     q = _filters(select(events), camera, name, start, end)
     if event_type:
         q = q.where(events.c.event_type == event_type)
-    q = q.order_by(events.c.ts.desc(), events.c.id.desc()).limit(limit)
+    if order == "oldest":
+        q = q.order_by(events.c.ts.asc(), events.c.id.asc())
+    else:
+        q = q.order_by(events.c.ts.desc(), events.c.id.desc())
+    q = q.limit(limit)
     with engine.connect() as conn:
         items = [dict(r._mapping) for r in conn.execute(q)]
     for it in items:

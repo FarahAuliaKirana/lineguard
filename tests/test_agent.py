@@ -109,6 +109,8 @@ def test_run_tool_validation(engine):
         run_tool(engine, "count_crossings", {"start": "2026-12-09", "end": "2026-12-08"})
     with pytest.raises(QueryError):
         run_tool(engine, "recent_events", {"limit": 500})
+    with pytest.raises(QueryError):
+        run_tool(engine, "recent_events", {"order": "random"})
     ts = run_tool(engine, "crossings_timeseries", {"camera": "demo-gate", "start": "2026-12-07", "end": "2026-12-14"})
     assert ts["row_count"] > 60 and len(ts["rows"]) == 60 and "note" in ts
 
@@ -122,6 +124,14 @@ def test_answer_key_agrees_with_sql_tools(engine, evts):
     assert ts["busiest_bucket"]["bucket"].startswith(q["q14"]["expected"]["value"][:13])
     z = run_tool(engine, "zone_stats", {"zone": "queue", "start": "2026-12-08", "end": "2026-12-09"})["zones"][0]
     assert z["avg_dwell_s"] == q["q24"]["expected"]["value"]
+    first = run_tool(
+        engine,
+        "recent_events",
+        {"camera": "demo-gate", "event_type": "cross_in", "start": "2026-12-14", "limit": 1, "order": "Oldest"},
+    )["events"][0]
+    assert first["ts"].startswith(q["q29"]["expected"]["value"])
+    newest = run_tool(engine, "recent_events", {"event_type": "zone_alarm", "name": "forklift_area", "limit": 1})
+    assert newest["events"][0]["ts"].startswith(q["q28"]["expected"]["value"])
     assert len(q) == 36 and sum(x["category"] == "unanswerable" for x in q.values()) == 7
 
 
@@ -251,7 +261,7 @@ def test_rejected_tool_call_is_reported_back_and_retried(engine):
     assert "count Crossings" in model.seen[0][-1]["content"] and "count_crossings" in model.seen[0][-1]["content"]
 
 
-def test_infra_errors_are_not_graded_and_can_be_merged(engine, evts):
+def test_infra_errors_are_not_graded_and_can_be_merged(engine, evts, tmp_path):
     qs = [q for q in ask_eval.build_questions(evts) if q["id"] in ("q01", "q02")]
     ok = {"tool_calls": [call("final_answer", answer="x", value="283", answerable=True)]}
 
@@ -275,3 +285,6 @@ def test_infra_errors_are_not_graded_and_can_be_merged(engine, evts):
     s = ask_eval.summarize(merged)
     assert [r["id"] for r in merged] == ["q01", "q02"] and merged[1]["attempts"] == 2
     assert s["graded"] == 2 and s["re_run_after_infra_error"] == ["q02"] and s["accuracy"] == 0.5
+    only_errors = ask_eval.run(Agent(engine, Flaky(ok)), qs)[1:]  # nothing graded: accuracy is None
+    path, s = ask_eval.write_report(only_errors, tmp_path, suffix="_subset")
+    assert s["accuracy"] is None and path.name.endswith("_subset.md") and "n/a" in path.read_text(encoding="utf-8")

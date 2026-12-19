@@ -58,9 +58,10 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         limit: int = Query(100, ge=1, le=1000),
         camera: str | None = None,
         event_type: str | None = None,
+        order: str = "newest",
     ) -> dict:
         try:
-            return {"events": queries.recent_events(engine, limit, camera, event_type)}
+            return {"events": queries.recent_events(engine, limit, camera, event_type, order=order)}
         except QueryError as exc:
             raise HTTPException(422, str(exc)) from exc
 

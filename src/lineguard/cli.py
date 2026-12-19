@@ -362,7 +362,10 @@ def cmd_ask_eval(args: argparse.Namespace) -> None:
     from lineguard.llm import model_from_env
 
     if args.only:
-        questions = [q for q in questions if q["id"] in args.only or q["category"] in args.only]
+        only = {x.strip() for arg in args.only for x in arg.split(",") if x.strip()}
+        questions = [q for q in questions if q["id"] in only or q["category"] in only]
+        if not questions:
+            raise SystemExit(f"--only matched no question id or category: {sorted(only)}")
     engine = _demo_engine(args.db_url)
     seed(engine, evts)
     agent = Agent(engine, model_from_env(args.provider, args.model))
@@ -378,7 +381,8 @@ def cmd_ask_eval(args: argparse.Namespace) -> None:
         rows = ask_eval.merge_retry(previous, retried)
     else:
         rows = ask_eval.run(agent, questions, progress=progress)
-    path, s = ask_eval.write_report(rows, OUT)
+    # a subset run gets its own file so it never overwrites the full report
+    path, s = ask_eval.write_report(rows, OUT, suffix="_subset" if args.only else "")
     print(json.dumps(s, indent=2))
     print(f"report: {path}")
 

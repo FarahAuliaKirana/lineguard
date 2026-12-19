@@ -386,17 +386,18 @@ def summarize(rows: list[dict]) -> dict:
     }
 
 
-def write_report(rows: list[dict], out_dir: Path) -> tuple[Path, dict]:
+def write_report(rows: list[dict], out_dir: Path, suffix: str = "") -> tuple[Path, dict]:
     s = summarize(rows)
     out_dir.mkdir(parents=True, exist_ok=True)
-    tag = re.sub(r"[^A-Za-z0-9._-]+", "_", s["model"]) or "model"
+    tag = (re.sub(r"[^A-Za-z0-9._-]+", "_", s["model"]) or "model") + suffix
+    accuracy = "n/a" if s["accuracy"] is None else f"{s['accuracy']:.1%}"
     (out_dir / f"ask_eval_{tag}.json").write_text(
         json.dumps({"summary": s, "rows": rows}, indent=2, default=str), encoding="utf-8"
     )
     lines = [
         f"# Ask LineGuard evaluation: `{s['model']}`",
         "",
-        f"{s['graded']} of {s['questions']} questions graded · accuracy **{s['accuracy']:.1%}** · "
+        f"{s['graded']} of {s['questions']} questions graded · accuracy **{accuracy}** · "
         f"hallucinated answers to unanswerable questions: **{s['hallucinated_answers']}** · "
         f"wrong refusals: {s['wrong_refusals']} · no final answer: {s['no_final_answer']}",
         "",

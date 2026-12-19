@@ -57,8 +57,17 @@ def test_events_latest_first_with_limit(client):
     assert body["events"][0]["line_or_zone"] == "machine"
 
 
+def test_events_oldest_first(client):
+    body = client.get("/events", params={"limit": 2, "camera": "cam-a", "order": "oldest"}).json()
+    ts = [e["ts"] for e in body["events"]]
+    assert len(ts) == 2 and ts == sorted(ts)
+    newest = client.get("/events", params={"limit": 1, "camera": "cam-a"}).json()["events"][0]
+    assert ts[0] < newest["ts"]
+
+
 def test_events_limit_validation(client):
     assert client.get("/events", params={"limit": 0}).status_code == 422
+    assert client.get("/events", params={"order": "random"}).status_code == 422
 
 
 def test_cameras_and_zones(client):
