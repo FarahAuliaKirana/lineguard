@@ -1,10 +1,10 @@
 # Ask LineGuard evaluation: `groq/openai/gpt-oss-20b`
 
-33 of 36 questions graded, accuracy **97.0%**, hallucinated answers to unanswerable questions: **0**, wrong refusals: 0, no final answer: 0
+36 of 36 questions graded · accuracy **97.2%** · hallucinated answers to unanswerable questions: **0** · wrong refusals: 0 · no final answer: 0
 
-Tool calls per question: 0.91, tool errors: 0, rejected tool calls repaired: 8, mean latency: 19.65 s, tokens per question: 3879
+Tool calls per question: 0.94 · tool errors: 0 · rejected tool calls repaired: 11 · mean latency: 20.9 s · tokens per question: 4013
 
-Not graded (rate limit / network): q24, q25, q26, re-run after such an error: q12, q22, q24, q25, q26
+Not graded (rate limit / network): none · re-run after such an error: q12, q22, q24, q25, q26
 
 | Category | Questions | Accuracy |
 |---|---:|---:|
@@ -12,7 +12,7 @@ Not graded (rate limit / network): q24, q25, q26, re-run after such an error: q1
 | relative_time | 4 | 100.0% |
 | peak | 4 | 100.0% |
 | compare | 4 | 100.0% |
-| zone | 3 | 100.0% |
+| zone | 6 | 100.0% |
 | lookup | 2 | 50.0% |
 | unanswerable | 7 | 100.0% |
 

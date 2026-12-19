@@ -31,7 +31,7 @@ has never seen, failure cases included.
 | **Speed** | **16.5–17 FPS** end-to-end on 1080p with ~37 people per frame (RTX 3050 Laptop GPU) |
 | **Honest by design** | tuned on one sequence, frozen, reported on two; strict *and* occlusion-aware metrics; failure cases rendered |
 | **Production pieces** | batched MySQL sink, REST API, Docker Compose, YAML config per camera, webcam / RTSP input |
-| **Ask LineGuard** | an LLM agent answers supervisors' questions through 5 read-only tools, no text-to-SQL: **32 of 33** graded questions right and **0 of 7** trick questions answered with an invented number (gpt-oss-20b) |
+| **Ask LineGuard** | an LLM agent answers supervisors' questions through 5 read-only tools, no text-to-SQL: **35 of 36** questions right and **0 of 7** trick questions answered with an invented number (gpt-oss-20b) |
 | **Tested** | 91 unit and end-to-end tests run in CI without a GPU, a model, an LLM or the dataset |
 
 ## What makes it different
@@ -318,11 +318,11 @@ if the agent declines.
 
 | Model (provider) | Graded | Accuracy | Trick questions answered with a number | Wrong refusals | Rejected tool calls repaired |
 |---|---:|---:|---:|---:|---:|
-| gpt-oss-20b (Groq) | 33 / 36 | **97.0 %** (32 / 33) | **0 / 7** | 0 | 8 |
+| gpt-oss-20b (Groq) | 36 / 36 | **97.2 %** (35 / 36) | **0 / 7** | 0 | 11 |
 | Qwen2.5 3B Instruct (Ollama, local RTX 3050) | 36 / 36 | 47.2 % (17 / 36) | 5 / 7 | 1 | 0 |
 
 gpt-oss-20b per category: counts 9/9, relative dates 4/4, peaks 4/4, comparisons and
-percentages 4/4, zones 3/3, unanswerable 7/7, single-event look-ups 1/2. Full reports:
+percentages 4/4, zones 6/6, unanswerable 7/7, single-event look-ups 1/2. Full reports:
 [`docs/ask_eval_gpt-oss-20b.md`](docs/ask_eval_gpt-oss-20b.md),
 [`docs/ask_eval_qwen2.5-3b.md`](docs/ask_eval_qwen2.5-3b.md).
 
@@ -334,10 +334,11 @@ percentages 4/4, zones 3/3, unanswerable 7/7, single-event look-ups 1/2. Full re
   number, including tomorrow's traffic and a person's name. Relative dates, which the
   system prompt resolves, were 4/4. The tools and prompt are identical for both models.
 
-* **Not graded: q24–q26.** They hit Groq's free-tier limit of 100 requests per model
-  per day (and one network reset) and are reported as not graded, not as correct or
-  wrong. `lineguard ask-eval --retry-errors <report.json>` re-runs exactly those
-  questions; q12 and q22 were re-run this way after network resets.
+* **Rate limits are not graded as answers.** Five questions (q12, q22, q24–q26) first
+  hit Groq's free-tier limit of 100 requests per model per day or a network reset.
+  Such questions are reported as not graded, never as correct or wrong, and
+  `lineguard ask-eval --retry-errors <report.json>` re-runs exactly those; all five
+  were re-run this way, so all 36 are graded.
 * **The one wrong answer exposed a tool-design gap.** "At what time did the first person
   come in today?" needs the *oldest* event, but `recent_events` only returns the newest
   50, so the model took the last of those (08:28 instead of 06:03). The fix is an
@@ -347,7 +348,7 @@ percentages 4/4, zones 3/3, unanswerable 7/7, single-event look-ups 1/2. Full re
   Qwen3.8-27B called `count Crossings` and `recent_event`, which Groq rejected. Both
   failures were invisible until the evaluation scored them as "no final answer"; the
   name normalisation and the repair loop above come from these runs.
-* **Latency** (~20 s per question) is dominated by waiting for the free tier's
+* **Latency** (~21 s per question) is dominated by waiting for the free tier's
   8 000 tokens-per-minute limit and is not a property of the agent.
 * **Synthetic data, small set.** 36 questions on generated data test the agent's
   reasoning and tool use, not the vision pipeline; the counts in the demo database are
@@ -478,7 +479,7 @@ tests/           geometry, counters, matching, config, MOT I/O, API, agent (scri
 ## Roadmap
 
 * **Ask LineGuard**: an `order` parameter on `recent_events` (the gap the evaluation
-  found), finish the three ungraded questions, and close the gap for local models:
+  found), and close the gap for local models:
   Qwen2.5 3B scored 47.2 %, so evaluate 7B, and make the tools harder to misuse
   (a single `date` argument for whole days, a refusal check before answering).
 * **Fewer double counts in crowds**: ReID-based tracking (BoT-SORT with an
