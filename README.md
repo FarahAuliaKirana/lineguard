@@ -319,10 +319,20 @@ if the agent declines.
 | Model (provider) | Graded | Accuracy | Trick questions answered with a number | Wrong refusals | Rejected tool calls repaired |
 |---|---:|---:|---:|---:|---:|
 | gpt-oss-20b (Groq) | 33 / 36 | **97.0 %** (32 / 33) | **0 / 7** | 0 | 8 |
+| Qwen2.5 3B Instruct (Ollama, local RTX 3050) | 36 / 36 | 47.2 % (17 / 36) | 5 / 7 | 1 | 0 |
 
-Per category: counts 9/9, relative dates 4/4, peaks 4/4, comparisons and
-percentages 4/4, zones 3/3, unanswerable 7/7, single-event look-ups 1/2. Full report:
-[`docs/ask_eval_gpt-oss-20b.md`](docs/ask_eval_gpt-oss-20b.md).
+gpt-oss-20b per category: counts 9/9, relative dates 4/4, peaks 4/4, comparisons and
+percentages 4/4, zones 3/3, unanswerable 7/7, single-event look-ups 1/2. Full reports:
+[`docs/ask_eval_gpt-oss-20b.md`](docs/ask_eval_gpt-oss-20b.md),
+[`docs/ask_eval_qwen2.5-3b.md`](docs/ask_eval_qwen2.5-3b.md).
+
+* **A small local model is not enough yet.** Qwen2.5 3B runs fully on a 6 GB laptop GPU
+  (15.6 s per question, no data leaves the machine) but gets 47.2 %. Its mistakes are
+  in the arguments, not the tool names: a day queried as `start == end` or with no
+  `end` (9 tool errors), a whole week summed where one day was asked, an event count
+  answered with a timestamp. Worse, it answered 5 of the 7 trick questions with a
+  number, including tomorrow's traffic and a person's name. Relative dates, which the
+  system prompt resolves, were 4/4. The tools and prompt are identical for both models.
 
 * **Not graded: q24–q26.** They hit Groq's free-tier limit of 100 requests per model
   per day (and one network reset) and are reported as not graded, not as correct or
@@ -468,9 +478,9 @@ tests/           geometry, counters, matching, config, MOT I/O, API, agent (scri
 ## Roadmap
 
 * **Ask LineGuard**: an `order` parameter on `recent_events` (the gap the evaluation
-  found), finish the three ungraded questions, and evaluate a fully local model
-  (Qwen2.5 7B on Ollama) against the hosted ones: how much accuracy does on-premise
-  privacy cost?
+  found), finish the three ungraded questions, and close the gap for local models:
+  Qwen2.5 3B scored 47.2 %, so evaluate 7B, and make the tools harder to misuse
+  (a single `date` argument for whole days, a refusal check before answering).
 * **Fewer double counts in crowds**: ReID-based tracking (BoT-SORT with an
   appearance model) and merging of tracks that re-appear next to where another
   track was lost; measure the effect on zone-enter F1, the weakest metric.
